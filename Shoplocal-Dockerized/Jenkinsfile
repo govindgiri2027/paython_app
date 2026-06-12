@@ -1,0 +1,79 @@
+pipeline {
+    agent any
+
+    environment {
+        DOCKER_HUB_CREDENTIALS = credentials('dockerhub-credentials')
+        DOCKER_USERNAME = 'nixacedocker1'
+        EC2_HOST = '172.31.82.166'
+        COMPOSE_FILE = "/home/ec2-user/docker-compose.yml"
+    }
+
+    stages {
+        stage('Git Clone') {
+            steps {
+                echo 'Cloning repository...'
+                git credentialsId: 'github-ssh-key',
+                    url: 'git@github.com:Nixace-Technologies/Shoplocal-Dockerized.git',
+                    branch: 'feature/docker-deployment'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                echo 'Building Docker images...'
+                sh '''
+                    docker build -t $DOCKER_USERNAME/catalog-service:latest ./catalog-service
+                    docker build -t $DOCKER_USERNAME/inventory-service:latest ./inventory-service
+                    docker build -t $DOCKER_USERNAME/order-service:latest ./order-service
+                    docker build -t $DOCKER_USERNAME/recommendation-service:latest ./recommendation-service
+                    docker build -t $DOCKER_USERNAME/api-gateway:latest ./api-gateway
+                    docker build -t $DOCKER_USERNAME/storefront-ui:latest ./storefront-ui-service
+                    docker build -t $DOCKER_USERNAME/admin-service:latest ./admin-service
+                    docker build -t $DOCKER_USERNAME/admin-ui:latest ./admin-ui-service
+                '''
+            }
+        }
+
+        stage('Upload to Registry') {
+            steps {
+                echo 'Pushing images to Docker Hub...'
+                sh '''
+                    echo $DOCKER_HUB_CREDENTIALS_PSW | docker login -u $DOCKER_HUB_CREDENTIALS_USR --password-stdin
+                    docker push $DOCKER_USERNAME/catalog-service:latest
+                    docker push $DOCKER_USERNAME/inventory-service:latest
+                    docker push $DOCKER_USERNAME/order-service:latest
+                    docker push $DOCKER_USERNAME/recommendation-service:latest
+                    docker push $DOCKER_USERNAME/api-gateway:latest
+                    docker push $DOCKER_USERNAME/storefront-ui:latest
+                    docker push $DOCKER_USERNAME/admin-service:latest
+                    docker push $DOCKER_USERNAME/admin-ui:latest
+                '''
+            }
+        }
+
+        stage('Deploy on EC2') {
+            steps {
+                echo 'Deploying on EC2 via docker-compose...'
+                sshagent(['ec2-ssh-key']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=no ec2-user@$EC2_HOST "
+                            cd /home/ec2-user/Shoplocal-Dockerized &&
+                            ls docker-compose.yml &&
+                            docker-compose pull &&
+                            docker-compose up -d
+                        "
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline completed successfully! ShopLocal is deployed.'
+        }
+        failure {
+            echo 'Pipeline failed! Check the logs above.'
+        }
+    }
+}

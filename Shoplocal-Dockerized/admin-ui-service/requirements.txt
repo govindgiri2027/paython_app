@@ -1,0 +1,6 @@
+Flask
+pymysql
+cryptography
+requests
+Werkzeug
+python-dotenv

@@ -1,0 +1,17 @@
+.env
+*.pyc
+__pycache__/
+*.log
+uploads/
+.ssh/
+.cache/
+.docker/
+.bash_history
+.bash_logout
+.bash_profile
+.bashrc
+.lesshst
+.viminfo
+backup-shoplocal/
+*.swp
+.env

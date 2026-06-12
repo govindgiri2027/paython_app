@@ -1,0 +1,407 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Inventory Analytics{% endblock %}
+{% block page_title %}Inventory Analytics{% endblock %}
+
+{% block content %}
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  /* Clickable KPI tiles */
+  .kpi-tile{
+    cursor:pointer;
+    border: 1px solid rgba(0,0,0,.08);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: #fff;
+    transition: all .15s ease;
+    min-height: 86px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .kpi-tile:hover{ transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .kpi-tile.active{
+    border-color: rgba(13,110,253,.35);
+    box-shadow: 0 6px 18px rgba(13,110,253,.12);
+    background: rgba(13,110,253,.03);
+  }
+  .kpi-left small{ display:block; color:#6c757d; font-weight:600; }
+  .kpi-left .kpi-value{ font-size: 28px; font-weight: 800; line-height: 1.1; margin-top: 2px;}
+  .kpi-dot{
+    width: 14px; height: 14px; border-radius: 50%;
+    display:inline-block;
+    background:#198754;
+    box-shadow: 0 0 0 6px rgba(25,135,84,.12);
+  }
+  .kpi-dot.warn{ background:#ffc107; box-shadow: 0 0 0 6px rgba(255,193,7,.14); }
+  .kpi-dot.danger{ background:#dc3545; box-shadow: 0 0 0 6px rgba(220,53,69,.12); }
+  .kpi-dot.info{ background:#0d6efd; box-shadow: 0 0 0 6px rgba(13,110,253,.12); }
+
+  /* Graph panels */
+  .graph-panel{ display:none; }
+  .graph-panel.active{ display:block; }
+
+  /* Category list UI (like screenshot list) */
+  .category-list {
+    max-height: 340px;
+    overflow: auto;
+    border: 1px solid rgba(0,0,0,.08);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .category-list .list-group-item{
+    border: none;
+    border-bottom: 1px solid rgba(0,0,0,.06);
+    padding: 10px 12px;
+  }
+  .category-list .list-group-item:last-child{ border-bottom: none; }
+</style>
+
+
+<!-- ===================== SUMMARY CARDS ===================== -->
+<div class="row mb-4">
+
+  <div class="col-md-3">
+    <div class="stat-card">
+      <h6 class="text-muted">Inventory Health</h6>
+      <h3 class="text-success">Healthy</h3>
+      <p class="text-muted mb-0">Most items in safe range</p>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="stat-card">
+      <h6 class="text-muted">Low Stock Items</h6>
+      <h3 class="text-danger">3</h3>
+      <p class="text-muted mb-0">Needs attention</p>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="stat-card">
+      <h6 class="text-muted">Avg Sales Velocity</h6>
+      <h3>1.8/day</h3>
+      <p class="text-muted mb-0">Last 30 days</p>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="stat-card">
+      <h6 class="text-muted">Stock-out Risk</h6>
+      <h3 class="text-warning">2 Products</h3>
+      <p class="text-muted mb-0">Within 7 days</p>
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ===================== CLICKABLE 4 TILES ===================== -->
+<div class="row g-3 mb-4">
+
+  <div class="col-md-3">
+    <div class="kpi-tile active" data-target="panel-sales">
+      <div class="kpi-left">
+        <small>Sales Velocity</small>
+        <div class="kpi-value">54</div>
+      </div>
+      <span class="kpi-dot info"></span>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="kpi-tile" data-target="panel-stockout">
+      <div class="kpi-left">
+        <small>Stock-out Risk</small>
+        <div class="kpi-value">2</div>
+      </div>
+      <span class="kpi-dot danger"></span>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="kpi-tile" data-target="panel-reorder">
+      <div class="kpi-left">
+        <small>Reorder Required</small>
+        <div class="kpi-value">3</div>
+      </div>
+      <span class="kpi-dot warn"></span>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="kpi-tile" data-target="panel-category">
+      <div class="kpi-left">
+        <small>Category</small>
+        <div class="kpi-value">15</div>
+      </div>
+      <span class="kpi-dot"></span>
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ===================== ONE GRAPH AREA ===================== -->
+<div class="card mb-4">
+  <div class="card-header fw-bold d-flex align-items-center justify-content-between">
+    <span id="graphTitle">Sales Velocity (Bar)</span>
+    <span class="text-muted small">Click the tiles above to switch graphs</span>
+  </div>
+
+  <div class="card-body">
+
+    <!-- Panel 1: Sales Velocity (Bar) -->
+    <div id="panel-sales" class="graph-panel active">
+      <div style="height: 340px;">
+        <canvas id="salesVelocityChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Panel 2: Stock-out (Line) -->
+    <div id="panel-stockout" class="graph-panel">
+      <div style="height: 340px;">
+        <canvas id="stockOutLineChart"></canvas>
+      </div>
+      <div class="mt-2 text-muted small">Lower days remaining = higher risk</div>
+    </div>
+
+    <!-- Panel 3: Reorder (Grouped Bar) -->
+    <div id="panel-reorder" class="graph-panel">
+      <div style="height: 360px;">
+        <canvas id="reorderChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Panel 4: Category (Your exact category list + Pie chart) -->
+    <div id="panel-category" class="graph-panel">
+      <div class="row g-3">
+        <div class="col-lg-5">
+          <div class="category-list">
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item">Clothing</li>
+              <li class="list-group-item">Jewelry</li>
+              <li class="list-group-item">Home Decor</li>
+              <li class="list-group-item">Kitchen</li>
+              <li class="list-group-item">Art</li>
+              <li class="list-group-item">Handicrafts</li>
+              <li class="list-group-item">Pooja Items</li>
+              <li class="list-group-item">Accessories</li>
+              <li class="list-group-item">Home Textile</li>
+              <li class="list-group-item">Home Storage</li>
+              <li class="list-group-item">Personal Care</li>
+              <li class="list-group-item">Wall Art</li>
+              <li class="list-group-item">Stationery</li>
+              <li class="list-group-item">Lighting</li>
+              <li class="list-group-item">Toys</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div style="height: 340px;">
+            <canvas id="categoryPieChart"></canvas>
+          </div>
+          <div class="mt-2 text-muted small">
+            * Pie chart values are dummy (0). Replace with real category stock counts from DB.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ===================== INVENTORY ALERTS ===================== -->
+<div class="card mb-4">
+  <div class="card-header fw-bold">Automated Inventory Alerts</div>
+  <div class="card-body">
+    <ul class="list-group">
+      <li class="list-group-item d-flex justify-content-between">
+        Banana Fiber Lamp is low on stock
+        <span class="badge bg-danger">Critical</span>
+      </li>
+      <li class="list-group-item d-flex justify-content-between">
+        Handmade Soap Set requires reorder
+        <span class="badge bg-warning">Warning</span>
+      </li>
+    </ul>
+  </div>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+  let chartSales = null;
+  let chartStockOut = null;
+  let chartReorder = null;
+  let chartCategory = null;
+
+  const tiles = document.querySelectorAll(".kpi-tile");
+  const panels = document.querySelectorAll(".graph-panel");
+  const graphTitle = document.getElementById("graphTitle");
+
+  function showPanel(panelId){
+    tiles.forEach(t => t.classList.toggle("active", t.dataset.target === panelId));
+    panels.forEach(p => p.classList.toggle("active", p.id === panelId));
+
+    if(panelId === "panel-sales"){
+      graphTitle.textContent = "Sales Velocity (Bar)";
+      if(!chartSales) buildSalesChart();
+    }
+    if(panelId === "panel-stockout"){
+      graphTitle.textContent = "Stock-out Prediction (Line)";
+      if(!chartStockOut) buildStockOutLineChart();
+    }
+    if(panelId === "panel-reorder"){
+      graphTitle.textContent = "Reorder Point (Grouped Bar)";
+      if(!chartReorder) buildReorderChart();
+    }
+    if(panelId === "panel-category"){
+      graphTitle.textContent = "Category (Pie) - Your Category List";
+      if(!chartCategory) buildCategoryPieChart();
+    }
+  }
+
+  tiles.forEach(tile => tile.addEventListener("click", () => showPanel(tile.dataset.target)));
+
+  // ========== DARK COLORS ==========
+  const DARK_GREEN = "rgba(10, 92, 43, 0.95)";  // dark green
+  const DARK_BLUE  = "rgba(10, 45, 120, 0.95)"; // dark blue
+  const DARK_ORANGE= "rgba(140, 78, 0, 0.95)";  // dark orange
+  const DARK_RED   = "rgba(120, 16, 16, 0.95)"; // dark red
+
+  function buildSalesChart(){
+    const ctx = document.getElementById("salesVelocityChart");
+    if(!ctx) return;
+
+    chartSales = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["Handwoven Cotton Saree", "Banana Fiber Lamp"],
+        datasets: [
+          {
+            label: "Units Sold (30 days)",
+            data: [54, 12],
+            borderWidth: 1,
+            backgroundColor: DARK_GREEN,
+            borderColor: "rgba(10, 92, 43, 1)"
+          },
+          {
+            label: "Avg / Day",
+            data: [1.8, 0.4],
+            borderWidth: 1,
+            backgroundColor: DARK_BLUE,
+            borderColor: "rgba(10, 45, 120, 1)"
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+
+  function buildStockOutLineChart(){
+    const ctx = document.getElementById("stockOutLineChart");
+    if(!ctx) return;
+
+    chartStockOut = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: ["Day 1","Day 2","Day 3","Day 4","Day 5","Day 6","Day 7"],
+        datasets: [
+          { label: "Banana Fiber Lamp - Days Remaining", data: [12, 11, 10, 9, 7, 6, 5], borderWidth: 2, tension: 0.35 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: "Days" } } }
+      }
+    });
+  }
+
+  function buildReorderChart(){
+    const ctx = document.getElementById("reorderChart");
+    if(!ctx) return;
+
+    chartReorder = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["Handmade Soap Set"],
+        datasets: [
+          {
+            label: "Current Stock",
+            data: [2],
+            borderWidth: 1,
+            backgroundColor: DARK_GREEN,
+            borderColor: "rgba(10, 92, 43, 1)"
+          },
+          {
+            label: "Reorder Point",
+            data: [10],
+            borderWidth: 1,
+            backgroundColor: DARK_ORANGE,
+            borderColor: "rgba(140, 78, 0, 1)"
+          },
+          {
+            label: "Suggested Order",
+            data: [20],
+            borderWidth: 1,
+            backgroundColor: DARK_RED,
+            borderColor: "rgba(120, 16, 16, 1)"
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+
+  function buildCategoryPieChart(){
+    const ctx = document.getElementById("categoryPieChart");
+    if(!ctx) return;
+
+    const categoryLabels = [
+      "Clothing","Jewelry","Home Decor","Kitchen","Art","Handicrafts","Pooja Items",
+      "Accessories","Home Textile","Home Storage","Personal Care","Wall Art","Stationery","Lighting","Toys"
+    ];
+
+    const categoryCounts = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+    chartCategory = new Chart(ctx, {
+      type: "pie",
+      data: {
+        labels: categoryLabels,
+        datasets: [
+          { label: "In Stock", data: categoryCounts, borderWidth: 1 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "right" } }
+      }
+    });
+  }
+
+  buildSalesChart();
+
+});
+</script>
+
+{% endblock %}

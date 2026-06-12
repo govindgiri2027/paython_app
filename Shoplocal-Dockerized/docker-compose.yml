@@ -1,0 +1,91 @@
+services:
+
+  catalog-service:
+    build: ./catalog-service
+    container_name: catalog-service
+    ports:
+      - "5001:5001"
+    env_file:
+      - ./catalog-service/.env
+    command: gunicorn --bind 0.0.0.0:5001 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    ports:
+      - "5002:5002"
+    env_file:
+      - ./order-service/.env
+    command: gunicorn --bind 0.0.0.0:5002 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+
+  inventory-service:
+    build: ./inventory-service
+    container_name: inventory-service
+    ports:
+      - "5003:5003"
+    env_file:
+      - ./inventory-service/.env
+    command: gunicorn --bind 0.0.0.0:5003 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+
+  recommendation-service:
+    build: ./recommendation-service
+    container_name: recommendation-service
+    ports:
+      - "5004:5004"
+    env_file:
+      - ./recommendation-service/.env
+    command: gunicorn --bind 0.0.0.0:5004 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+
+  admin-service:
+    build: ./admin-service
+    container_name: admin-service
+    ports:
+      - "5005:5005"
+    env_file:
+      - ./admin-service/.env
+    command: gunicorn --bind 0.0.0.0:5005 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "9000:9000"
+    env_file:
+      - ./api-gateway/.env
+    command: gunicorn --bind 0.0.0.0:9000 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+    depends_on:
+      - catalog-service
+      - order-service
+      - inventory-service
+      - recommendation-service
+      - admin-service
+
+  admin-ui-service:
+    build: ./admin-ui-service
+    container_name: admin-ui-service
+    ports:
+      - "5010:5010"
+    env_file:
+      - ./admin-ui-service/.env
+    command: gunicorn --bind 0.0.0.0:5010 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+
+  storefront-ui-service:
+    build: ./storefront-ui-service
+    container_name: storefront-ui-service
+    ports:
+      - "8080:8080"
+    env_file:
+      - ./storefront-ui-service/.env
+    command: gunicorn --bind 0.0.0.0:8080 --workers 4 --timeout 30 app:app
+    restart: unless-stopped
+    depends_on:
+      - api-gateway

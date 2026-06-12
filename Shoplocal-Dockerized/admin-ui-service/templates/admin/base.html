@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ShopLocal Admin{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root { --primary-color: #ff6b35; }
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        .sidebar { width: 250px; min-height: 100vh; background: #2c3e50; color: white; position: fixed; top: 0; left: 0; z-index: 100; padding-top: 60px; }
+        .sidebar a { color: #bdc3c7; text-decoration: none; display: block; padding: 12px 20px; transition: all 0.3s; }
+        .sidebar a:hover, .sidebar a.active { background: #ff6b35; color: white; }
+        .sidebar a i { margin-right: 10px; }
+        .sidebar-brand { padding: 15px 20px; font-size: 1.2rem; font-weight: bold; color: white; border-bottom: 1px solid #3d5166; position: fixed; top: 0; width: 250px; background: #2c3e50; }
+        .main-content { margin-left: 250px; padding: 20px; flex: 1; }
+        .topbar { background: white; padding: 10px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .flash-messages { position: fixed; top: 20px; right: 20px; z-index: 9999; max-width: 400px; }
+        .stat-card { border-radius: 10px; padding: 20px; color: white; margin-bottom: 20px; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <i class="bi bi-shop"></i> ShopLocal Admin
+        </div>
+        <a href="{{ url_for('admin_dashboard') }}" class="{{ 'active' if request.endpoint == 'admin_dashboard' }}">
+            <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        <a href="{{ url_for('admin_orders') }}" class="{{ 'active' if request.endpoint == 'admin_orders' }}">
+            <i class="bi bi-bag-check"></i> Orders
+        </a>
+        <a href="{{ url_for('admin_products') }}" class="{{ 'active' if request.endpoint == 'admin_products' }}">
+            <i class="bi bi-box-seam"></i> Products
+        </a>
+        <a href="{{ url_for('admin_inventory') }}" class="{{ 'active' if request.endpoint == 'admin_inventory' }}">
+            <i class="bi bi-clipboard-data"></i> Inventory
+        </a>
+        <a href="{{ url_for('admin_inventory_analytics') }}" class="{{ 'active' if request.endpoint == 'admin_inventory_analytics' }}">
+            <i class="bi bi-bar-chart"></i> Analytics
+        </a>
+        <hr style="border-color: #3d5166; margin: 10px 20px;">
+        <a href="{{ url_for('admin_logout') }}">
+            <i class="bi bi-box-arrow-right"></i> Logout
+        </a>
+    </div>
+
+    <!-- Flash Messages -->
+    <div class="flash-messages">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="topbar">
+            <h5 class="mb-0">{% block page_title %}Dashboard{% endblock %}</h5>
+            <div>
+                <span class="text-muted">Welcome, Admin</span>
+                <a href="{{ url_for('admin_logout') }}" class="btn btn-sm btn-outline-danger ms-3">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </a>
+            </div>
+        </div>
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
